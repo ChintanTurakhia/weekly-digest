@@ -269,14 +269,9 @@ for DIR in "${DATED_DIRS[@]}"; do
         </div>"
 done
 
-# Extract channel name from repo name: ai-retooling-highlights → base-app-ai-retooling
-# Convention: <channel-slug>-highlights, but "ai-retooling-highlights" maps back to "base-app-ai-retooling"
-if [[ "$REPO_NAME" == "ai-retooling-highlights" ]]; then
-  CHANNEL_DISPLAY="#base-app-ai-retooling"
-else
-  CHANNEL_SLUG="${REPO_NAME%-highlights}"
-  CHANNEL_DISPLAY="#${CHANNEL_SLUG}"
-fi
+# Extract channel name from repo name: dev-updates-highlights → #dev-updates
+CHANNEL_SLUG="${REPO_NAME%-highlights}"
+CHANNEL_DISPLAY="#${CHANNEL_SLUG}"
 
 cat > "$REPO_DIR/index.html" << ARCHIVE_HTML
 <!DOCTYPE html>

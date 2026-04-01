@@ -11,7 +11,7 @@ A [Claude Code](https://docs.anthropic.com/en/docs/claude-code) skill that gener
 Running that command kicks off a fully automated pipeline:
 
 1. **Searches Slack via Glean** — 3 parallel queries to maximize coverage
-2. **Categorizes messages** into sections (tools shipped, open source, events, workflow tips, industry news, community highlights)
+2. **Categorizes messages** into flexible sections (tools shipped, open source, events, workflow tips, industry news, community highlights — adapted to the channel's content)
 3. **Generates a markdown summary** with stats, quotes, and linked references
 4. **Builds a polished HTML site** — responsive, light-themed, with cards, badges, author avatars, and stats
 5. **Deploys to GitHub Pages** — one permanent repo per channel, each week in a dated subfolder, with an auto-generated archive landing page
@@ -38,9 +38,11 @@ Copy the skill into your Claude Code skills directory:
 git clone https://github.com/chintanturakhia/weekly-digest.git /tmp/weekly-digest
 
 # Copy into Claude Code skills directory
-mkdir -p ~/.claude/skills/weekly-digest
+mkdir -p ~/.claude/skills/weekly-digest/references
 cp /tmp/weekly-digest/skill/SKILL.md ~/.claude/skills/weekly-digest/SKILL.md
 cp /tmp/weekly-digest/skill/html-template.md ~/.claude/skills/weekly-digest/html-template.md
+cp /tmp/weekly-digest/skill/html-design-rules.md ~/.claude/skills/weekly-digest/html-design-rules.md
+cp -r /tmp/weekly-digest/skill/references/* ~/.claude/skills/weekly-digest/references/
 cp -r /tmp/weekly-digest/skill/scripts ~/.claude/skills/weekly-digest/scripts
 chmod +x ~/.claude/skills/weekly-digest/scripts/deploy-to-pages.sh
 
@@ -128,16 +130,17 @@ Find your Pages base URL by visiting any repo's **Settings > Pages** and noting 
          └───────────┬───────────┘
                      │
          ┌───────────▼───────────┐
-         │    Parse arguments    │  dates, channel, owner, host
+         │  Parse args + check   │  dates, channel, run log
+         │      run log          │
          └───────────┬───────────┘
                      │
     ┌────────────────▼────────────────┐
-    │   3 parallel Glean searches     │  broad, skills, events
+    │   3 parallel Glean searches     │  broad, topic, events
     │   (deduplicated by message URL) │
     └────────────────┬────────────────┘
                      │
          ┌───────────▼───────────┐
-         │  Categorize & extract │  7 sections, stats, quotes
+         │  Categorize & extract │  flexible sections, stats
          └───────────┬───────────┘
                      │
     ┌────────────────▼────────────────┐
@@ -154,13 +157,14 @@ Find your Pages base URL by visiting any repo's **Settings > Pages** and noting 
     └────────────────┬────────────────┘
                      │
          ┌───────────▼───────────┐
-         │   ✓ Published URLs    │
+         │  Update run log +     │
+         │  report final URLs    │
          └───────────────────────┘
 ```
 
 ### Content categories
 
-Messages are grouped into up to 7 sections:
+Messages are grouped into flexible sections. The defaults are:
 
 | Section | What goes here |
 |---------|---------------|
@@ -172,14 +176,16 @@ Messages are grouped into up to 7 sections:
 | Leaderboard & Community | Usage stats, fun moments, recognition, banter |
 | Hardware Corner | Hardware-related content (optional, only if present) |
 
+These are starting points — Claude adapts sections based on the channel's actual content. A design channel might have "Design Reviews" instead of "Hardware Corner."
+
 ### HTML output
 
 The generated HTML is a single self-contained file with:
 
 - Responsive design (mobile-friendly)
 - Light theme with blue/purple gradient accents
-- Stats row (4 key metrics)
-- Cards with badges (shipped, new, hot, important, oss, live)
+- Stats row (3-5 key metrics)
+- Cards with badges (shipped, new, hot, important, oss, live, or custom)
 - Author avatars with initials and color-cycled gradients
 - Blockquote styling for memorable quotes
 - Full-width cards for tools tables and rich discussions
@@ -198,6 +204,10 @@ When you pass `--weekly`, the skill:
 
 This is useful for backfilling multiple weeks at once.
 
+### Run log
+
+The skill maintains a run log at `~/.claude/skills/weekly-digest/run-log.json` that tracks every deployment (channel, date range, repo, URLs, timestamp). Before generating a new digest, it checks for existing entries with the same channel and date range to warn about overwrites.
+
 ### Deploy script
 
 `scripts/deploy-to-pages.sh` handles all Git and GitHub operations:
@@ -214,10 +224,17 @@ This is useful for backfilling multiple weeks at once.
 
 ```
 ~/.claude/skills/weekly-digest/
-├── SKILL.md              # Skill definition (the prompt Claude follows)
-├── html-template.md      # Full CSS/HTML template reference
+├── SKILL.md                    # Skill definition (lean pipeline + gotchas)
+├── html-template.md            # CSS + HTML skeleton
+├── html-design-rules.md        # Card patterns, badges, avatars, design rules
+├── references/
+│   ├── glean-search-strategy.md  # 3-search approach + customization
+│   ├── section-taxonomy.md       # Default categories + extraction fields
+│   ├── date-parsing.md           # Slug format, --weekly chunking
+│   └── deployment.md             # URL schemes, privacy, troubleshooting
+├── run-log.json                # Auto-managed deployment history
 └── scripts/
-    └── deploy-to-pages.sh  # Deployment script
+    └── deploy-to-pages.sh      # Deployment script
 ```
 
 Optional settings file (not part of the skill, created by the user):
@@ -238,13 +255,24 @@ default_channel: my-team-channel
 ---
 ```
 
+### Adapting to different channels
+
+The skill automatically adapts to the channel's content:
+
+- **Sections** are flexible — Claude creates, merges, or renames sections based on what's being discussed
+- **Search queries** are adjusted to match the channel's topic vocabulary
+- **Subtitles** are written to fit the channel's purpose
+- **Badges** can be customized beyond the 6 defaults
+
+For details on how the search strategy works and how to tune it, see `skill/references/glean-search-strategy.md`.
+
 ### Changing the theme
 
 The HTML template is defined in `html-template.md`. Edit the CSS variables in the `:root` block to change colors. The skill copies the CSS verbatim when generating each digest.
 
-### Adding new sections
+### Understanding the design system
 
-Edit `SKILL.md` and add new categories in Step 3 (Categorize & Synthesize Content). Add corresponding section icon/class mappings in `html-template.md`.
+Card patterns, badge types, avatar gradients, and design rules are documented in `html-design-rules.md`. This is the reference Claude uses when building each card in the HTML output.
 
 ## Troubleshooting
 
@@ -255,6 +283,7 @@ Edit `SKILL.md` and add new categories in Step 3 (Categorize & Synthesize Conten
 | GitHub Pages not loading | Pages can take 1-2 minutes after deploy. Check **Settings > Pages** in the repo. Source should be `main` branch, root `/`. |
 | `gh` auth failure | Run `GH_HOST=<host> gh auth login` to authenticate. |
 | Deploy script permission denied | Run `chmod +x ~/.claude/skills/weekly-digest/scripts/deploy-to-pages.sh` |
+| Overwrite warning | The run log detected a previous digest for the same channel + date range. Confirm to proceed or choose a different date range. |
 
 ## License
 
